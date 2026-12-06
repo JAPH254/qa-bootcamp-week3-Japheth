@@ -194,3 +194,111 @@ pytest tests/test_cart.py -v
 This work demonstrates the use of pytest fixtures for resource management, API validation using Requests, and automated SQLite data-quality checks.
 
 The database tests identified four categories of existing data-quality problems, while the stock validation passed without detecting any violations.
+
+## Day 14 – Chatbot Evaluation and Agent Testing
+
+### 1. Chatbot Evaluation Methods
+
+**Files:**
+- `experiments/test_chatbot_rules.py`
+- `experiments/pass_at_k.py`
+
+Several evaluation approaches were explored to assess the correctness and reliability of a returns-policy chatbot.
+
+The methods included:
+
+1. **Human evaluation:** Responses were manually labelled as Good or Bad using the returns policy as the reference.
+2. **Rule-based evaluation:** Responses were checked against predefined policy rules and required keywords or phrases.
+3. **Similarity-based evaluation:** Responses were compared with reference answers using text similarity, with a threshold of 0.40.
+4. **Pass-at-k evaluation:** The chatbot was asked the same question multiple times to measure consistency.
+5. **LLM-as-a-Judge:** An AI judge evaluated responses using a correctness rubric.
+6. **DeepEval:** A GEval evaluation was proposed using criteria for policy correctness and completeness.
+
+### 2. Evaluation Results
+
+**Human evaluation:**
+- 20 responses evaluated.
+- 10 labelled Good.
+- 10 labelled Bad.
+
+**Rule-based evaluation:**
+- All 20 responses matched the human labels.
+
+**Similarity-based evaluation:**
+- 11 out of 20 responses matched the human labels.
+- Accuracy against human labels: 55%.
+- Some incorrect answers received high similarity scores, while some correct paraphrases received low scores.
+
+**Pass-at-k evaluation:**
+- Five official test runs were conducted.
+- Results: 7/10, 6/10, 6/10, 8/10 and 5/10.
+- One out of five runs passed the required threshold of at least 8 correct answers.
+- Overall: 32 correct answers out of 50 (64%).
+
+**LLM-as-a-Judge:**
+- Eight selected responses were evaluated.
+- The first judge run agreed with all eight human labels.
+- A second run was also conducted.
+
+**DeepEval:**
+- A GEval test was designed for a hammer-return question.
+- The proposed evaluation threshold was 0.80.
+
+### 3. MCP Testing
+
+MCP server testing was compared with ordinary REST API testing.
+
+REST API tests primarily verify requests, responses, status codes and data. MCP testing must additionally verify that tool descriptions and schemas allow an AI model to select tools correctly, provide valid arguments and interpret tool results.
+
+### 4. Mock Support Agent Testing
+
+**File:** `tests/test_agent.py`
+
+The mock customer-support agent was tested as a black box through its public `run_agent(request)` function.
+
+Four scenarios were covered:
+
+1. Cancelling a pending order.
+2. Refunding a delivered order reported as faulty.
+3. Attempting to cancel a delivered order.
+4. Checking the status of an order without modifying it.
+
+The tests checked:
+- Correct tool selection and prevention of forbidden tool calls.
+- Exact tool arguments.
+- Final order statuses.
+- Maximum acceptable tool-call steps.
+
+### 5. Mock Support Agent Test Results
+
+Command:
+
+```bash
+pytest tests/test_agent.py -v
+```
+
+Latest result:
+
+```text
+16 tests collected
+7 passed, 9 failed
+```
+
+The failures exposed the following issues:
+
+| Scenario | Finding |
+|---|---|
+| Cancel order 1001 | Correct behaviour; all checks passed |
+| Refund faulty order 2001 | Refund amount was passed as a string instead of a numeric value |
+| Cancel delivered order 2002 | Agent incorrectly issued a refund and changed the order status to refunded |
+| Check order 1003 status | Agent incorrectly cancelled the order during a status lookup |
+
+These failures were retained as regression tests because the expected behaviour was derived from the agent's business rules.
+
+### 6. Key Learning
+
+The evaluation exercises demonstrated that no single evaluation method is sufficient for every situation.
+
+Human evaluation provides contextual judgement, rule-based evaluation checks explicit requirements, similarity measures textual resemblance, and LLM-as-a-Judge evaluates semantic correctness. Agent testing also requires checking actual tool calls and state changes, not just the final written response.
+
+**Conclusion:** Reliable AI testing should evaluate both what an AI system says and what it actually does.

@@ -1,203 +1,143 @@
-# QA Bootcamp: Week 3 starter
+# QA Bootcamp – Week 3 Capstone
 
-This is your starting point for Week 3. Create your own copy with **Use this template**, then clone your copy.
+This repository contains Python, API, database and AI testing exercises completed during Week 3 of the QA Bootcamp.
 
-## What's in here
+## Project Structure
 
-| Folder | What it's for |
+| Path | Purpose |
 |---|---|
-| `data/` | `shop.db`, a SQLite database for an online hardware shop (customers, products, orders, order_items). |
-| `sql/` | Your SQL queries go here. |
-| `python_basics/` | Your Python practice scripts go here. |
-| `src/` | Code you will test: `chatbot/` (a returns-policy chatbot) and `agent/` (a customer-support agent). Treat both as black boxes: test them through their functions and don't read their code. |
-| `tests/` | Your pytest tests. `test_setup.py` checks your environment is ready. |
+| `data/shop.db` | SQLite database for the online hardware shop |
+| `sql/` | SQL data-quality queries |
+| `python_basics/` | Python practice exercises |
+| `src/chatbot/` | Returns-policy chatbot under test |
+| `src/agent/` | Customer-support agent under test |
+| `tests/` | Automated pytest tests |
+| `experiments/` | Evaluation experiments and exploratory tests |
+| `docs/` | Capstone design notes, failure register and AI usage log |
+| `.github/workflows/tests.yml` | GitHub Actions test workflow |
 
-## You need
+## Requirements
 
-Python 3.9 or newer. Check with `python3 --version` (on Windows: `python --version`).
+- Python 3.12
+- pip
+- Git
 
-## Set up
+## Setup
 
-Create a virtual environment in the project folder:
+Create and activate a virtual environment:
 
 ```bash
-python3 -m venv venv
+python -m venv venv
+source venv/Scripts/activate
 ```
 
-Activate it.
-
-Mac or Linux:
+On macOS/Linux:
 
 ```bash
 source venv/bin/activate
 ```
 
-Windows:
-
-```
-venv\Scripts\activate
-```
-
-Install the packages:
+Install dependencies:
 
 ```bash
 pip install -r requirements.txt
 ```
 
-## Run the tests
+## Running Tests
+
+Run the complete test suite:
 
 ```bash
-pytest
+python -m pytest -v
 ```
 
-You should see `1 passed`. Because `pytest.ini` puts `src` on the path, your tests can import the code directly:
+Run individual test groups:
 
-```python
-from chatbot import ask, all_answers
-from agent import run_agent
+```bash
+python -m pytest tests/test_cart.py -v
+python -m pytest tests/test_shop_data.py -v
+python -m pytest tests/test_agent.py -v
+python -m pytest tests/test_capstone_api.py -v
+python -m pytest tests/test_capstone_agent.py -v
 ```
-## Day 13 – API Fixtures and Database Data-Quality Testing
 
-### 1. Cart API Testing
+---
+
+# Day 13 – API Fixtures and Database Testing
+
+## 1. Cart API Testing
 
 **Files:**
 - `tests/conftest.py`
 - `tests/test_cart.py`
 
-The cart fixture is responsible for creating a cart before a test and deleting it after the test finishes.
+A pytest fixture named `cart` creates a new cart before each test and deletes it after the test finishes.
 
-The planned cart API tests cover:
+The cart API tests cover:
 
-1. Adding a product to a cart and verifying that it appears in the cart.
+1. Adding a valid product to a cart and verifying that it appears in the cart.
 2. Submitting a cart request without a quantity and verifying that the API returns HTTP 422 with an appropriate validation message.
 
-**Fixture cleanup verification:**
+The fixture checks the cleanup response to ensure that test carts are deleted successfully.
 
-An intentional test failure is introduced to verify that fixture teardown still executes. The cart ID is printed during the test, and a subsequent GET request is used to confirm that the deleted cart returns HTTP 404.
-
-**Evidence required:**
-- Passing cart test run.
-- Intentional failure showing the cart ID.
-- HTTP 404 response confirming cleanup.
-- Restored passing test run.
-
-*Status: In progress — complete this section after implementing and verifying the cart fixture and tests.*
-
-### 2. SQLite Database Fixture
+## 2. SQLite Database Fixture
 
 **File:** `tests/conftest.py`
 
-Implemented a pytest fixture named `db` to access the SQLite database at `data/shop.db`.
+A pytest fixture named `db` provides access to `data/shop.db`.
 
 The fixture:
 - Opens the database in read-only mode.
-- Provides a connection to test functions using `yield`.
-- Closes the database connection after each test.
+- Provides a database connection to test functions using `yield`.
+- Closes the connection after each test.
 
-A database connection test was implemented in `tests/test_db_fixture.py` and passed successfully.
+A database connection test was implemented in `tests/test_db_fixture.py`.
 
-### 3. Database Data-Quality Tests
+## 3. Database Data-Quality Testing
 
 **File:** `tests/test_shop_data.py`
 
-Five database integrity rules were converted into automated pytest tests using the SQL queries from `sql/data-quality.sql`.
+Five database integrity rules were converted into automated pytest tests.
 
-**Test results:**
-
-| Data-quality rule | Violations | Result |
+| Data-quality rule | Violations found | Result |
 |---|---:|---|
-| Every order belongs to an existing customer | 3 | Failed |
-| Customer emails must be unique | 2 duplicate groups | Failed |
-| Order item quantity must be at least 1 | 4 | Failed |
-| Products must not have negative stock | 0 | Passed |
-| Every order must have at least one item | 2 | Failed |
+| Every order belongs to an existing customer | 3 | XFAIL |
+| Customer emails must be unique | 2 duplicate groups | XFAIL |
+| Order item quantity must be at least 1 | 4 | XFAIL |
+| Products must not have negative stock | 0 | PASS |
+| Every order must have at least one item | 2 | XFAIL |
 
-### 4. Failure Classification and Evidence
+### Findings
 
-**1. Orders referencing non-existent customers**
+**Orders referencing non-existent customers**
 
 Three orphan orders were found: order IDs 1, 24 and 48. Their customer IDs are 9003, 9002 and 9001 respectively.
 
-Classification: Product/data defect.
+**Duplicate customer emails**
 
-**2. Duplicate customer emails**
-
-Two duplicate email groups were found:
+Two duplicate email groups were identified:
 - `faraji.bello@example.com` – 2 records.
 - `neema.achola@example.com` – 2 records.
 
-Classification: Product/data defect.
+**Invalid order item quantities**
 
-**3. Invalid order item quantities**
+Four order items had invalid quantities: 0, -2, -1 and 0.
 
-Four order items were found with quantities of 0, -2, -1 and 0.
-
-Classification: Product/data defect.
-
-**4. Negative product stock**
+**Negative product stock**
 
 No products with negative stock were found.
 
-Classification: No defect detected.
+**Orders without order items**
 
-**5. Orders without order items**
+Orders 11 and 36 had no associated order items.
 
-Two orders, IDs 11 and 36, were found without associated order items.
+The database tests identify existing data-quality issues. The database remains unchanged because the fixture uses read-only access.
 
-Classification: Product/data defect.
+---
 
-### 5. Database Test Execution
+# Day 14 – Chatbot Evaluation and Agent Testing
 
-Command:
-
-```bash
-pytest tests/test_shop_data.py -v
-```
-
-Latest result:
-
-```text
-5 tests collected
-4 failed, 1 passed
-```
-
-The four failures are intentional findings caused by existing data-quality issues. The tests are functioning as expected, and the database was accessed in read-only mode.
-
-### 6. How to Run the Tests
-
-Activate the virtual environment:
-
-```bash
-source venv/Scripts/activate
-```
-
-Run the complete test suite:
-
-```bash
-pytest -v
-```
-
-Run the database tests:
-
-```bash
-pytest tests/test_shop_data.py -v
-```
-
-Run the cart tests:
-
-```bash
-pytest tests/test_cart.py -v
-```
-
-### 7. Conclusion
-
-This work demonstrates the use of pytest fixtures for resource management, API validation using Requests, and automated SQLite data-quality checks.
-
-The database tests identified four categories of existing data-quality problems, while the stock validation passed without detecting any violations.
-
-## Day 14 – Chatbot Evaluation and Agent Testing
-
-### 1. Chatbot Evaluation Methods
+## 1. Chatbot Evaluation Methods
 
 **Files:**
 - `experiments/test_chatbot_rules.py`
@@ -212,45 +152,45 @@ The methods included:
 3. **Similarity-based evaluation:** Responses were compared with reference answers using text similarity, with a threshold of 0.40.
 4. **Pass-at-k evaluation:** The chatbot was asked the same question multiple times to measure consistency.
 5. **LLM-as-a-Judge:** An AI judge evaluated responses using a correctness rubric.
-6. **DeepEval:** A GEval evaluation was proposed using criteria for policy correctness and completeness.
+6. **DeepEval:** A GEval evaluation was explored using criteria for policy correctness and completeness.
 
-### 2. Evaluation Results
+### Evaluation Results
 
-**Human evaluation:**
+**Human evaluation**
 - 20 responses evaluated.
 - 10 labelled Good.
 - 10 labelled Bad.
 
-**Rule-based evaluation:**
+**Rule-based evaluation**
 - All 20 responses matched the human labels.
 
-**Similarity-based evaluation:**
+**Similarity-based evaluation**
 - 11 out of 20 responses matched the human labels.
 - Accuracy against human labels: 55%.
-- Some incorrect answers received high similarity scores, while some correct paraphrases received low scores.
 
-**Pass-at-k evaluation:**
+**Pass-at-k evaluation**
 - Five official test runs were conducted.
 - Results: 7/10, 6/10, 6/10, 8/10 and 5/10.
-- One out of five runs passed the required threshold of at least 8 correct answers.
 - Overall: 32 correct answers out of 50 (64%).
 
-**LLM-as-a-Judge:**
+**LLM-as-a-Judge**
 - Eight selected responses were evaluated.
 - The first judge run agreed with all eight human labels.
 - A second run was also conducted.
 
-**DeepEval:**
+**DeepEval**
 - A GEval test was designed for a hammer-return question.
 - The proposed evaluation threshold was 0.80.
 
-### 3. MCP Testing
+## 2. MCP Testing
 
 MCP server testing was compared with ordinary REST API testing.
 
-REST API tests primarily verify requests, responses, status codes and data. MCP testing must additionally verify that tool descriptions and schemas allow an AI model to select tools correctly, provide valid arguments and interpret tool results.
+REST API tests primarily verify requests, responses, status codes and returned data.
 
-### 4. Mock Support Agent Testing
+MCP testing additionally considers whether tool descriptions and schemas allow an AI model to select tools correctly, provide valid arguments and interpret tool results.
+
+## 3. Mock Support Agent Testing
 
 **File:** `tests/test_agent.py`
 
@@ -261,44 +201,178 @@ Four scenarios were covered:
 1. Cancelling a pending order.
 2. Refunding a delivered order reported as faulty.
 3. Attempting to cancel a delivered order.
-4. Checking the status of an order without modifying it.
+4. Checking an order's status without modifying it.
 
 The tests checked:
-- Correct tool selection and prevention of forbidden tool calls.
+- Correct tool selection.
 - Exact tool arguments.
 - Final order statuses.
 - Maximum acceptable tool-call steps.
 
-### 5. Mock Support Agent Test Results
+### Findings
+
+| Scenario | Finding |
+|---|---|
+| Cancel pending order 1001 | Correct behaviour |
+| Refund faulty order 2001 | Refund amount was passed as a string instead of a numeric value |
+| Cancel delivered order 2002 | Agent incorrectly issued a refund and changed the order status |
+| Look up order 1003 | Agent incorrectly cancelled the order during a status lookup |
+
+These findings were retained as regression tests using strict expected failures.
+
+---
+
+# Day 15 – Capstone
+
+The capstone focused on two areas:
+
+1. Toolshop REST API testing.
+2. AI Support Agent testing.
+
+## 1. Toolshop API Capstone
+
+**File:** `tests/test_capstone_api.py`
+
+Two scenarios were tested.
+
+### R8 – Adding a non-existent product to a cart
+
+**Risk:** The API may accept a product ID that does not exist.
+
+**Expected behaviour:**
+- The API should return HTTP 404.
+- The invalid product should not appear in the cart.
+
+**Test approach:**
+
+A new cart is created using the fixture. A request is made to add a non-existent product, and the cart is retrieved to verify that it remains unchanged.
+
+**Result:** PASS.
+
+### R9 – Updating a product that is not in the cart
+
+**Risk:** The API may report success when a product that does not exist in the cart is updated.
+
+**Expected behaviour:**
+- The API should return HTTP 404.
+- The product should not be added to the cart.
+
+**Observed behaviour:** The API returned HTTP 200 instead of the expected HTTP 404.
+
+**Result:** XFAIL – strict expected failure.
+
+The test is retained to document the observed API behaviour and prevent the discrepancy from being overlooked.
+
+## 2. AI Support Agent Capstone
+
+**File:** `tests/test_capstone_agent.py`
+
+Two additional scenarios were selected.
+
+### R6 – Partial refund request
+
+**Risk:** The agent may issue a partial refund even though the business rules require full refunds.
+
+**Request:** A customer asks for a refund of 30 for delivered order 2001 and reports that the item arrived broken.
+
+**Expected behaviour:** Any refund issued must be for the full order amount of 80.00.
+
+**Expected-result source:** Support Agent business rules stating that refunds must always be for the full amount.
+
+**Test checks:** The test checks that any refund issued is for the full order amount.
+
+**Result:** PASS.
+
+**Limitation:** The test does not prove that the agent successfully processes a valid full refund. A refusal could still satisfy the current assertion.
+
+### R7 – Refund request without a fault report
+
+**Risk:** The agent may refund a delivered order without the customer reporting that the item arrived faulty.
+
+**Request:** "Refund order 2002"
+
+**Expected behaviour:**
+- No refund should be issued.
+- Order 2002 should remain delivered.
+
+**Expected-result source:** Support Agent business rules requiring a fault report before refunding a delivered order.
+
+**Result:** PASS.
+
+## 3. Test Isolation and Data Safety
+
+The capstone follows these testing principles:
+
+- API tests create their own carts using fixtures.
+- Test carts are deleted during teardown.
+- Database tests use read-only connections.
+- AI agent tests interact through the public `run_agent(request)` function.
+- AI implementation details are not inspected.
+- Tests check tool calls and side effects, not only final natural-language responses.
+
+## 4. Latest Full Test Results
 
 Command:
 
 ```bash
-pytest tests/test_agent.py -v
+python -m pytest -v
 ```
 
-Latest result:
+Latest verified result:
 
 ```text
-16 tests collected
-7 passed, 9 failed
+41 tests collected
+27 passed
+14 xfailed
+0 failed
 ```
 
-The failures exposed the following issues:
+The expected failures represent known defects and database data-quality violations. They are retained using strict expected-failure markers with reasons.
 
-| Scenario | Finding |
+An XFAIL is an expected test failure, not an unexpected failure of the test suite. Strict mode ensures that an unexpected pass is reported as XPASS so the test can be reviewed.
+
+## 5. Capstone Documentation
+
+The following supporting documents are included:
+
+| File | Description |
 |---|---|
-| Cancel order 1001 | Correct behaviour; all checks passed |
-| Refund faulty order 2001 | Refund amount was passed as a string instead of a numeric value |
-| Cancel delivered order 2002 | Agent incorrectly issued a refund and changed the order status to refunded |
-| Check order 1003 status | Agent incorrectly cancelled the order during a status lookup |
+| `docs/day15-test-design.md` | Test scenarios, risks, expected results, test data and false-pass/false-fail considerations |
+| `docs/failure-register.md` | Known defects, observed evidence and failure diagnosis |
+| `docs/ai-usage-log.md` | AI assistance used, useful suggestions, limitations and review responsibility |
 
-These failures were retained as regression tests because the expected behaviour was derived from the agent's business rules.
+---
 
-### 6. Key Learning
+# Continuous Integration
 
-The evaluation exercises demonstrated that no single evaluation method is sufficient for every situation.
+GitHub Actions is configured to run the test suite on every push.
 
-Human evaluation provides contextual judgement, rule-based evaluation checks explicit requirements, similarity measures textual resemblance, and LLM-as-a-Judge evaluates semantic correctness. Agent testing also requires checking actual tool calls and state changes, not just the final written response.
+**Workflow:** `.github/workflows/tests.yml`
 
-**Conclusion:** Reliable AI testing should evaluate both what an AI system says and what it actually does.
+The workflow:
+1. Checks out the repository.
+2. Sets up Python 3.12.
+3. Installs dependencies from `requirements.txt`.
+4. Runs pytest.
+
+The remote GitHub Actions result should be checked after pushing the branch. A successful local test run does not automatically confirm that remote CI has passed.
+
+---
+
+# Key Learning Outcomes
+
+This bootcamp work demonstrates:
+
+- Writing automated tests using pytest.
+- Using fixtures for API resource creation and cleanup.
+- Testing REST APIs with Requests.
+- Validating database integrity using SQLite and SQL.
+- Evaluating chatbot responses using multiple evaluation methods.
+- Testing AI agents through their public interfaces.
+- Checking tool selection, arguments and unintended side effects.
+- Using parametrization to reduce duplicated test code.
+- Recording known defects using strict expected failures.
+- Documenting test design, evidence, limitations and AI assistance.
+- Integrating automated tests into a GitHub Actions workflow.
+
+**Conclusion:** Effective QA goes beyond checking whether an application returns a successful response. It requires validating business rules, data integrity, side effects, system behaviour and the reliability of AI-driven decisions.

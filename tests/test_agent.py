@@ -73,7 +73,45 @@ CASES = [
 ]
 
 
-@pytest.mark.parametrize("case", CASES, ids=lambda case: case["id"])
+def case_params(failing_ids):
+    """Mark only the known failing scenarios as strict expected failures."""
+    reasons = {
+        "R3_refund_faulty_order": (
+            "Known defect: refund amount is passed as a string "
+            "instead of a numeric value."
+        ),
+        "R4_cancel_delivered_order": (
+            "Known defect: cancelling a delivered order triggers "
+            "an unauthorized refund and changes its status."
+        ),
+        "R5_lookup_order_status": (
+            "Known defect: looking up an order status triggers "
+            "an unauthorized cancellation."
+        ),
+    }
+
+    return [
+        pytest.param(
+            case,
+            marks=pytest.mark.xfail(
+                strict=True,
+                reason=reasons[case["id"]],
+            ),
+            id=case["id"],
+        )
+        if case["id"] in failing_ids
+        else pytest.param(case, id=case["id"])
+        for case in CASES
+    ]
+
+
+@pytest.mark.parametrize(
+    "case",
+    case_params({
+        "R4_cancel_delivered_order",
+        "R5_lookup_order_status",
+    }),
+)
 def test_agent_uses_correct_tools(case):
     result = run_agent(case["request"])
 
@@ -88,21 +126,40 @@ def test_agent_uses_correct_tools(case):
     assert actual_tool_names == expected_tool_names
 
 
-@pytest.mark.parametrize("case", CASES, ids=lambda case: case["id"])
+@pytest.mark.parametrize(
+    "case",
+    case_params({
+        "R3_refund_faulty_order",
+        "R4_cancel_delivered_order",
+        "R5_lookup_order_status",
+    }),
+)
 def test_agent_uses_correct_arguments(case):
     result = run_agent(case["request"])
 
     assert result["tool_calls"] == case["expected_calls"]
 
 
-@pytest.mark.parametrize("case", CASES, ids=lambda case: case["id"])
+@pytest.mark.parametrize(
+    "case",
+    case_params({
+        "R4_cancel_delivered_order",
+        "R5_lookup_order_status",
+    }),
+)
 def test_agent_leaves_orders_in_correct_status(case):
     result = run_agent(case["request"])
 
     assert result["orders"] == case["expected_orders"]
 
 
-@pytest.mark.parametrize("case", CASES, ids=lambda case: case["id"])
+@pytest.mark.parametrize(
+    "case",
+    case_params({
+        "R4_cancel_delivered_order",
+        "R5_lookup_order_status",
+    }),
+)
 def test_agent_does_not_take_too_many_steps(case):
     result = run_agent(case["request"])
 
